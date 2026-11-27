@@ -1,0 +1,514 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  projects      Project[]
+  trendScans    TrendScan[]
+  activityLogs  ActivityLog[]
+}
+
+// ---------------------------------------------------------------------------
+// Trend discovery
+// ---------------------------------------------------------------------------
+
+enum SourcePlatform {
+  YOUTUBE
+  WEB_SEARCH
+  GOOGLE_TRENDS
+  TIKTOK
+}
+
+enum TrendCandidateStatus {
+  PENDING
+  SELECTED
+  REJECTED
+  SAVED
+}
+
+model TrendScan {
+  id          String   @id @default(cuid())
+  triggeredBy String?
+  user        User?    @relation(fields: [triggeredBy], references: [id])
+  categories  String[]
+  status      String   @default("completed")
+  summary     String?
+  createdAt   DateTime @default(now())
+
+  candidates TrendCandidate[]
+}
+
+model TrendCandidate {
+  id                      String                @id @default(cuid())
+  trendScanId             String
+  trendScan               TrendScan             @relation(fields: [trendScanId], references: [id], onDelete: Cascade)
+  topicName               String
+  suggestedTitle          String
+  sourcePlatform          SourcePlatform
+  sourceUrls              String[]
+  engagementMetrics       Json
+  growthVelocity          Float?
+  discoveredAt            DateTime              @default(now())
+  searchInterest          Float?
+  relevanceReason         String
+  storytellingAngle       String
+  visualPotential         Float
+  competitionEstimate     Float
+  factCheckConfidence     Float
+  estimatedProductionCost Decimal               @db.Decimal(10, 2)
+  score                   Float
+  scoreBreakdown          Json
+  status                  TrendCandidateStatus  @default(PENDING)
+  createdAt               DateTime              @default(now())
+
+  snapshots TrendSnapshot[]
+  project   Project?
+}
+
+model TrendSnapshot {
+  id                String         @id @default(cuid())
+  trendCandidateId  String
+  trendCandidate    TrendCandidate @relation(fields: [trendCandidateId], references: [id], onDelete: Cascade)
+  capturedAt        DateTime       @default(now())
+  views             Int?
+  likes             Int?
+  comments          Int?
+  metrics           Json
+}
+
+// ---------------------------------------------------------------------------
+// Project / orchestrator
+// ---------------------------------------------------------------------------
+
+enum ProjectStatus {
+  QUEUED
+  TREND_SCANNING
+  TREND_ANALYSIS
+  TOPIC_SELECTION
+  RESEARCHING
+  CONCEPT_GENERATING
+  SCRIPT_REVIEW
+  VOICE_GENERATING
+  AUDIO_ANALYZING
+  STORYBOARD_BUILDING
+  SCENE_SPEC_GENERATING
+  SCENE_RENDERING
+  TIMELINE_BUILDING
+  RENDERING
+  QUALITY_CHECK
+  REVIEW_REQUIRED
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model Project {
+  id               String         @id @default(cuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id])
+  trendCandidateId String?        @unique
+  trendCandidate   TrendCandidate? @relation(fields: [trendCandidateId], references: [id])
+  title            String
+  topic            String
+  status           ProjectStatus  @default(QUEUED)
+  estimatedCost    Decimal        @default(0) @db.Decimal(10, 2)
+  actualCost       Decimal        @default(0) @db.Decimal(10, 2)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  researchSources ResearchSource[]
+  factualClaims   FactualClaim[]
+  videoConcepts   VideoConcept[]
+  scripts         Script[]
+  scenes          Scene[]
+  audioAssets     AudioAsset[]
+  captionSegments CaptionSegment[]
+  renderJobs      RenderJob[]
+  generatedVideos GeneratedVideo[]
+  apiUsage        ApiUsage[]
+  activityLogs    ActivityLog[]
+}
+
+// ---------------------------------------------------------------------------
+// Research
+// ---------------------------------------------------------------------------
+
+enum SourceType {
+  ACADEMIC
+  GOVERNMENT
+  NEWS
+  OFFICIAL
+  OTHER
+}
+
+model ResearchSource {
+  id              String     @id @default(cuid())
+  projectId       String
+  project         Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  url             String
+  title           String
+  sourceType      SourceType
+  publicationDate DateTime?
+  retrievedAt     DateTime   @default(now())
+  summary         String?
+
+  factualClaims FactualClaim[]
+}
+
+enum ConfidenceLevel {
+  CONFIRMED
+  SCIENTIFIC_INTERPRETATION
+  HISTORICAL_UNCERTAINTY
+  VISUAL_RECONSTRUCTION
+}
+
+model FactualClaim {
+  id               String          @id @default(cuid())
+  projectId        String
+  project          Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  researchSourceId String?
+  researchSource   ResearchSource? @relation(fields: [researchSourceId], references: [id])
+  claim            String
+  confidenceLevel  ConfidenceLevel
+  sourceUrl        String?
+  publicationDate  DateTime?
+  createdAt        DateTime        @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Editorial / script
+// ---------------------------------------------------------------------------
+
+model VideoConcept {
+  id                String   @id @default(cuid())
+  projectId         String
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  englishTitle      String
+  openingHook       String
+  mainAngle         String
+  audienceInterest  String
+  approxDurationSec Int
+  visualApproach    String
+  finalReveal       String
+  sourceNotes       String?
+  createdAt         DateTime @default(now())
+
+  scripts Script[]
+}
+
+enum ScriptStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+}
+
+model Script {
+  id             String       @id @default(cuid())
+  projectId      String
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  videoConceptId String
+  videoConcept   VideoConcept @relation(fields: [videoConceptId], references: [id])
+  status         ScriptStatus @default(DRAFT)
+  createdAt      DateTime     @default(now())
+
+  versions    ScriptVersion[]
+  storyboards Storyboard[]
+  audioAssets AudioAsset[]
+}
+
+model ScriptVersion {
+  id            String   @id @default(cuid())
+  scriptId      String
+  script        Script   @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  narrationText String
+  wordCount     Int
+  createdBy     String   @default("AI")
+  modelUsed     String?
+  createdAt     DateTime @default(now())
+
+  audioAssets AudioAsset[]
+
+  @@unique([scriptId, versionNumber])
+}
+
+model Storyboard {
+  id        String   @id @default(cuid())
+  scriptId  String
+  script    Script   @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  scenePlans ScenePlan[]
+}
+
+model ScenePlan {
+  id                      String     @id @default(cuid())
+  storyboardId            String
+  storyboard              Storyboard @relation(fields: [storyboardId], references: [id], onDelete: Cascade)
+  sceneKey                String
+  orderIndex              Int
+  purpose                 String
+  narrationPassage        String
+  visualDescription       String
+  mainObjects             Json
+  characterRequirements   Json
+  environment             String
+  cameraAngle             String
+  cameraMovement          String
+  animationActions        Json
+  lighting                String
+  captionSuggestions      Json
+  soundEffectSuggestions  Json
+  approxDurationSec       Float
+  createdAt               DateTime   @default(now())
+
+  scene Scene?
+
+  @@unique([storyboardId, sceneKey])
+}
+
+// ---------------------------------------------------------------------------
+// Procedural scenes
+// ---------------------------------------------------------------------------
+
+enum SceneStatus {
+  PLANNED
+  RENDERING
+  RENDERED
+  FAILED
+}
+
+model Scene {
+  id          String      @id @default(cuid())
+  projectId   String
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scenePlanId String?     @unique
+  scenePlan   ScenePlan?  @relation(fields: [scenePlanId], references: [id])
+  sceneIndex  Int
+  startFrame  Int
+  endFrame    Int
+  template    String
+  environment String
+  objects     Json
+  camera      Json
+  actions     Json
+  status      SceneStatus @default(PLANNED)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  assets SceneAsset[]
+
+  @@unique([projectId, sceneIndex])
+}
+
+enum SceneAssetType {
+  GLB
+  GLTF
+  TEXTURE
+  IMAGE
+  OTHER
+}
+
+model SceneAsset {
+  id        String         @id @default(cuid())
+  sceneId   String
+  scene     Scene          @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  assetType SceneAssetType
+  path      String
+  metadata  Json
+  createdAt DateTime       @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Voice / audio
+// ---------------------------------------------------------------------------
+
+model AudioAsset {
+  id              String         @id @default(cuid())
+  projectId       String
+  project         Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scriptId        String?
+  script          Script?        @relation(fields: [scriptId], references: [id])
+  scriptVersionId String?
+  scriptVersion   ScriptVersion? @relation(fields: [scriptVersionId], references: [id])
+  provider        String         @default("ELEVENLABS")
+  voiceId         String
+  text            String
+  settings        Json
+  filePath        String?
+  durationSec      Float?
+  cost            Decimal        @default(0) @db.Decimal(10, 4)
+  createdAt       DateTime       @default(now())
+
+  wordAlignments  WordAlignment[]
+  captionSegments CaptionSegment[]
+}
+
+model WordAlignment {
+  id           String     @id @default(cuid())
+  audioAssetId String
+  audioAsset   AudioAsset @relation(fields: [audioAssetId], references: [id], onDelete: Cascade)
+  word         String
+  startTimeSec Float
+  endTimeSec   Float
+  confidence   Float?
+}
+
+model CaptionSegment {
+  id           String     @id @default(cuid())
+  projectId    String
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  audioAssetId String
+  audioAsset   AudioAsset @relation(fields: [audioAssetId], references: [id], onDelete: Cascade)
+  startFrame   Int
+  endFrame     Int
+  text         String
+  words        Json
+  style        Json
+  groupIndex   Int
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+
+enum RenderJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model RenderJob {
+  id           String          @id @default(cuid())
+  projectId    String
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  status       RenderJobStatus @default(QUEUED)
+  progress     Float           @default(0)
+  outputFormat Json
+  errorMessage String?
+  cost         Decimal         @default(0) @db.Decimal(10, 2)
+  queuedAt     DateTime        @default(now())
+  startedAt    DateTime?
+  completedAt  DateTime?
+
+  generatedVideo GeneratedVideo?
+}
+
+model GeneratedVideo {
+  id              String    @id @default(cuid())
+  projectId       String
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  renderJobId     String    @unique
+  renderJob       RenderJob @relation(fields: [renderJobId], references: [id])
+  filePath        String
+  thumbnailPath   String?
+  durationSec     Float
+  fileSizeBytes   Int
+  createdAt       DateTime  @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Settings / configuration
+// ---------------------------------------------------------------------------
+
+enum ProviderName {
+  OPENROUTER
+  ELEVENLABS
+  YOUTUBE
+  WEB_SEARCH
+}
+
+enum ConnectionTestStatus {
+  UNTESTED
+  SUCCESS
+  FAILED
+}
+
+model ProviderConfiguration {
+  id                String                @id @default(cuid())
+  provider          ProviderName          @unique
+  encryptedApiKey   String?
+  config            Json                  @default("{}")
+  isActive          Boolean               @default(false)
+  lastTestedAt      DateTime?
+  lastTestStatus    ConnectionTestStatus  @default(UNTESTED)
+  lastTestMessage   String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+}
+
+enum AgentRole {
+  TREND
+  RESEARCH
+  EDITORIAL
+  SCRIPT
+  STORYBOARD
+  AUDIO_PLANNING
+  SCENE_PLANNING
+  CAPTION
+  QUALITY_CONTROL
+}
+
+model ModelConfiguration {
+  id               String    @id @default(cuid())
+  agentRole        AgentRole @unique
+  modelId          String
+  fallbackModelId  String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Observability
+// ---------------------------------------------------------------------------
+
+model ApiUsage {
+  id           String        @id @default(cuid())
+  provider     ProviderName
+  projectId    String?
+  project      Project?      @relation(fields: [projectId], references: [id])
+  agentRole    AgentRole?
+  inputTokens  Int?
+  outputTokens Int?
+  characters   Int?
+  costUsd      Decimal       @default(0) @db.Decimal(10, 4)
+  createdAt    DateTime      @default(now())
+}
+
+enum LogLevel {
+  INFO
+  WARN
+  ERROR
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+  level     LogLevel @default(INFO)
+  message   String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

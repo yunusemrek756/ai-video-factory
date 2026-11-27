@@ -1,0 +1,68 @@
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { setupAction } from "@/lib/auth/actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function SetupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const userCount = await db.user.count();
+  if (userCount > 0) {
+    redirect("/login");
+  }
+
+  const { error } = await searchParams;
+
+  return (
+    <main className="flex flex-1 items-center justify-center p-6">
+      <div className="w-full max-w-sm rounded-lg border border-border bg-surface p-8">
+        <h1 className="text-lg font-semibold text-text">AI Video Factory</h1>
+        <p className="mt-1 text-sm text-text-dim">
+          İlk yönetici hesabını oluşturun. Bu adım sadece bir kez çalışır.
+        </p>
+
+        <form action={setupAction} className="mt-6 space-y-4">
+          <div>
+            <label htmlFor="email" className="mb-1 block text-xs text-text-dim">
+              E-posta
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              className="w-full rounded-md border border-border bg-surface-2 px-3 py-2 text-sm text-text outline-none focus:border-accent"
+            />
+          </div>
+          <div>
+            <label htmlFor="password" className="mb-1 block text-xs text-text-dim">
+              Şifre (en az 8 karakter)
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              className="w-full rounded-md border border-border bg-surface-2 px-3 py-2 text-sm text-text outline-none focus:border-accent"
+            />
+          </div>
+
+          {error && (
+            <p className="text-sm text-danger">Geçerli bir e-posta ve en az 8 karakterli bir şifre girin.</p>
+          )}
+
+          <button
+            type="submit"
+            className="w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-foreground hover:opacity-90"
+          >
+            Hesabı oluştur
+          </button>
+        </form>
+      </div>
+    </main>
+  );
+}
