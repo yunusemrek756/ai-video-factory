@@ -1,3 +1,5 @@
+import Link from "next/link";
+import {Badge} from "@/components/dashboard/ui";
 import { ScrollText } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { EmptyState } from "@/components/dashboard/empty-state";
@@ -27,10 +29,10 @@ export default async function LogsPage() {
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-surface font-mono text-xs">
           {logs.map((log) => (
-            <li key={log.id} className="flex gap-3 px-4 py-2">
-              <span className="text-text-dim">{log.createdAt.toISOString()}</span>
-              <span className={LEVEL_COLOR[log.level]}>{log.level}</span>
-              <span className="text-text">{log.message}</span>
+            <li key={log.id} className="wrap px-4 py-3">
+              <span className="text-text-dim">{log.createdAt.toLocaleString("tr")}</span>
+              <span className={LEVEL_COLOR[log.level]}><Badge value={log.level}/></span>
+              <span className="text-text">{log.message}</span>{log.projectId&&<Link className="link" href={"/dashboard/production?project="+log.projectId}>Projeyi aç →</Link>}
             </li>
           ))}
         </ul>

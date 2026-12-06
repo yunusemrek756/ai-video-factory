@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Film,
   LayoutDashboard,
   TrendingUp,
   Lightbulb,
@@ -24,6 +25,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/overview", label: "Genel Bakış", icon: LayoutDashboard },
   { href: "/dashboard/trends", label: "Trend Keşfi", icon: TrendingUp },
+  { href: "/dashboard/production", label: "Proje Üretimi", icon: Film },
   { href: "/dashboard/concepts", label: "Video Konseptleri", icon: Lightbulb },
   { href: "/dashboard/research", label: "Araştırma Stüdyosu", icon: Microscope },
   { href: "/dashboard/scripts", label: "Senaryo Stüdyosu", icon: FileText },

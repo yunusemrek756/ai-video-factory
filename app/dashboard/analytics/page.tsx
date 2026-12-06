@@ -1,3 +1,4 @@
+import {getOverviewStats} from "@/lib/queries/overview";
 import { BarChart3 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -5,10 +6,15 @@ import { EmptyState } from "@/components/dashboard/empty-state";
 import { db } from "@/lib/db";
 
 export default async function AnalyticsPage() {
-  const usageByProvider = await db.apiUsage.groupBy({
+  const stats=await getOverviewStats();
+  const day = new Date();
+  day.setUTCHours(0,0,0,0);
+  const month = new Date(Date.UTC(day.getUTCFullYear(),day.getUTCMonth(),1));
+  const sumSince = (from:Date) => db.apiUsage.aggregate({where:{createdAt:{gte:from}},_sum:{costUsd:true}});
+  const [usageByProvider,today,thisMonth] = await Promise.all([db.apiUsage.groupBy({
     by: ["provider"],
     _sum: { costUsd: true, inputTokens: true, outputTokens: true, characters: true },
-  });
+  }),sumSince(day),sumSince(month)]);
 
   const totalCost = usageByProvider.reduce((sum, row) => sum + Number(row._sum.costUsd ?? 0), 0);
 
@@ -20,9 +26,12 @@ export default async function AnalyticsPage() {
       />
 
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard label="Toplam AI maliyeti" value={`$${totalCost.toFixed(2)}`} />
+        <StatCard label="Kaydedilen AI maliyeti" value={`$${totalCost.toFixed(4)}`} />
+        <StatCard label="Bugün (UTC)" value={`$${Number(today._sum.costUsd??0).toFixed(4)}`} />
+        <StatCard label="Bu ay (UTC)" value={`$${Number(thisMonth._sum.costUsd??0).toFixed(4)}`} />
       </div>
 
+      <section className="box mb-6"><h2>Üretim özeti</h2>{Object.entries({"Keşfedilen konular":stats.totalTrendCandidates,"Bugün keşfedilen":stats.todaysTrendCandidates,"Seçim bekleyen":stats.trendsAwaitingSelection,"Senaryo":stats.scriptsGenerated,"Seslendirme":stats.voiceoversGenerated,"İşlenen sahne":stats.scenesRendering,"Çalışan render":stats.activeRenderJobs,"Başarısız proje":stats.failedProjects,"Aktif tahmin (USD)":stats.estimatedActiveCost,"Gerçek toplam (USD)":stats.actualTotalCost}).map(([k,n])=><div className="row" key={k}><span className="grow">{k}</span><b>{n.toLocaleString("tr")}</b></div>)}<small>Genel Bakış başarı oranı tüm zamanlardaki başarılı render sayısının başarılı ve hatalı render toplamına oranıdır. İptaller hariçtir.</small></section>
       {usageByProvider.length === 0 ? (
         <EmptyState
           icon={BarChart3}
@@ -35,7 +44,7 @@ export default async function AnalyticsPage() {
             <li key={row.provider} className="rounded-lg border border-border bg-surface p-4">
               <p className="text-sm font-medium text-text">{row.provider}</p>
               <p className="mt-1 text-xs text-text-dim">
-                ${Number(row._sum.costUsd ?? 0).toFixed(2)}
+                ${Number(row._sum.costUsd ?? 0).toFixed(4)} · {row._sum.inputTokens??0} giriş / {row._sum.outputTokens??0} çıkış tokenı · {row._sum.characters??0} karakter
               </p>
             </li>
           ))}
