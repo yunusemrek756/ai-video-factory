@@ -12,17 +12,16 @@ export async function getInfraStatus(): Promise<InfraStatus[]> {
     db
       .$queryRaw`SELECT 1`
       .then(() => ({ name: "PostgreSQL", ok: true, detail: "Bağlantı sağlıklı" }))
-      .catch((err: Error) => ({ name: "PostgreSQL", ok: false, detail: err.message })),
-    redis
-      .ping()
+      .catch(() => ({ name: "PostgreSQL", ok: false, detail: "Bağlantı kurulamadı" })),
+    Promise.race([redis.ping(),new Promise((_,reject)=>setTimeout(reject,1800))])
       .then(() => ({ name: "Redis", ok: true, detail: "Bağlantı sağlıklı" }))
-      .catch((err: Error) => ({ name: "Redis", ok: false, detail: err.message })),
+      .catch(() => ({ name: "Redis", ok: false, detail: "Bağlantı kurulamadı" })),
   ]);
 
   return [
     database,
     redisStatus,
-    { name: "Nesne depolama", ok: false, detail: "Henüz yapılandırılmadı (Milestone 7)" },
-    { name: "Render worker", ok: false, detail: "Henüz yapılandırılmadı (Milestone 7)" },
+    { name: "Nesne depolama", ok: false, detail: "Yerel medya klasörü kullanılıyor" },
+    { name: "Render worker", ok: false, detail: "Canlı durum ölçülmüyor. İşleri render kuyruğundan izle." },
   ];
 }

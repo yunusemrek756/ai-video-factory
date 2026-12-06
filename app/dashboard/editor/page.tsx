@@ -1,19 +1,14 @@
-import { Clapperboard } from "lucide-react";
-import { PageHeader } from "@/components/dashboard/page-header";
-import { EmptyState } from "@/components/dashboard/empty-state";
+import { redirect } from "next/navigation";
+import { Projects } from "@/components/dashboard/projects";
+import { requireUser } from "@/lib/auth/current-user";
+import { db } from "@/lib/db";
+import { projectFields } from "@/lib/queries/projects";
 
-export default function EditorPage() {
-  return (
-    <div>
-      <PageHeader
-        title="Video Editörü"
-        description="Gömülü Remotion Player ile dikey önizleme, zaman çizelgesi ve altyazı düzenleyici"
-      />
-      <EmptyState
-        icon={Clapperboard}
-        title="Düzenlenecek bir proje yok"
-        description="Bir proje sahne spesifikasyonu ve ses üretimini tamamladığında, @remotion/player tabanlı editör burada açılacak (Milestone 6)."
-      />
-    </div>
-  );
+export default async function Editor({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
+  const { project } = await searchParams;
+  if (project) redirect("/dashboard/production?project=" + encodeURIComponent(project));
+
+  const { id: userId } = await requireUser();
+  const rows = await db.project.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, select: projectFields });
+  return <Projects all rows={rows} heading="Düzenlenecek projeyi seç" />;
 }
